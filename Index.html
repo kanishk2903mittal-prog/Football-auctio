@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Football Auction</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:900px;margin:auto;padding:20px;background:#111;color:#fff}
+.card{background:#1d1d1d;padding:18px;border-radius:14px;margin:12px 0}
+button{padding:12px 18px;border:0;border-radius:9px;margin:4px;font-weight:bold;cursor:pointer}
+input,select{padding:11px;border-radius:8px;border:1px solid #555;background:#222;color:#fff;margin:4px}
+#player{font-size:28px;font-weight:bold}.muted{color:#aaa}
+</style>
+</head>
+<body>
+<h1>⚽ Football Auction</h1>
+<div class="card">
+<h2>Setup</h2>
+<p>Each manager gets <b>€1,300M</b>. Main players start at €75M; depth players at €50M.</p>
+<input id="names" placeholder="Names, comma separated (5-6)">
+<button onclick="start()">Start Auction</button>
+</div>
+<div id="game" style="display:none">
+<div class="card">
+<div class="muted" id="round"></div><div id="player"></div>
+<p>Current bid: <b id="bid">€75M</b> — <span id="holder">No bids</span></p>
+<button onclick="bid()">Raise €5M</button><button onclick="sell()">SOLD</button>
+<button onclick="next()">Next player</button>
+</div>
+<div class="card"><h2>Managers</h2><div id="managers"></div></div>
+<div class="card"><h2>Squads</h2><div id="squads"></div></div>
+</div>
+<script>
+const positions=["GK","LB","CB","RB","CDM","CM","CAM","LW","RW","ST"];
+const pools={
+GK:["Donnarumma","Courtois","Alisson","Ederson","Oblak","Maignan","Emiliano Martínez","Neuer","Sommer","Diogo Costa","Raya","Mamardashvili","Kobel","Onana","Vicario"],
+LB:["Nuno Mendes","Theo Hernández","Alphonso Davies","Robertson","Dimarco","Balde","Grimaldo","Estupiñán","Shaw","Hincapié","Gaya","Udogie","Kerkez","Frimpong","Aït-Nouri"],
+CB:["Van Dijk","Saliba","Rúben Dias","William Saliba","Bastoni","Araújo","Marquinhos","Gabriel","Konaté","Pau Torres","Gvardiol","De Ligt","Upamecano","Stones","Bremer"],
+RB:["Hakimi","Alexander-Arnold","Carvajal","Walker","Frimpong","Koundé","Dumfries","Trippier","Pedro Porro","Di Lorenzo","White","Dalot","Reece James","Pavard","Wan-Bissaka"],
+CDM:["Rodri","Rice","Tchouaméni","Kimmich","Valverde","Caicedo","Zubimendi","Palhinha","Locatelli","Guimarães","Barella","Onana","Ugarte","Wieffer","André"],
+CM:["Bellingham","De Bruyne","Pedri","Musiala","Valverde","Odegaard","Modric","Goretzka","Vitinha","Mac Allister","Wirtz","Enzo Fernández","Kroos","Fabián Ruiz","Çalhanoğlu"],
+CAM:["Wirtz","Musiala","Odegaard","De Bruyne","Palmer","Bellingham","Bruno Fernandes","Dybala","Foden","Maddison","Simons","Olise","Paquetá","Nkunku","Szoboszlai"],
+LW:["Vinícius Jr.","Leão","Kvaratskhelia","Luis Díaz","Son","Nico Williams","Martinelli","Mitoma","Garnacho","Doku","Coman","Grealish","Rashford","Adeyemi","Savinho"],
+RW:["Salah","Saka","Lamine Yamal","Foden","Rodrygo","Olise","Palmer","Kubo","Dembélé","Sané","Kulusevski","Bowen","Antony","Raphinha","Neto"],
+ST:["Haaland","Mbappé","Kane","Lautaro Martínez","Osimhen","Lewandowski","Gyökeres","Isak","Vlahović","Julián Álvarez","Watkins","Sesko","Højlund","Toney","Thuram"]
+};
+let managers=[],idx=0,p=0,bidv=75,holder=null,sold=false;
+function start(){
+ let ns=document.getElementById("names").value.split(",").map(x=>x.trim()).filter(Boolean);
+ if(ns.length<5||ns.length>6){alert("Enter 5 or 6 names.");return}
+ managers=ns.map(n=>({name:n,budget:1300,squad:[]}));
+ document.getElementById("game").style.display="block";render();
+}
+function current(){
+ let pos=positions[Math.floor(p/15)],num=p%15;
+ return {pos,num,name:pools[pos][num],start:num<10?75:50};
+}
+function render(){
+ let c=current(); if(!c.name){return}
+ document.getElementById("round").textContent=`${c.pos} — ${c.num<10?"Main":"Depth"} player ${c.num+1}`;
+ document.getElementById("player").textContent=c.name;
+ if(!holder){bidv=c.start}
+ document.getElementById("bid").textContent=`€${bidv}M`;
+ document.getElementById("holder").textContent=holder||"No bids";
+ document.getElementById("managers").innerHTML=managers.map((m,i)=>`<div><b>${m.name}</b>: €${m.budget}M</div>`).join("");
+ document.getElementById("squads").innerHTML=managers.map(m=>`<p><b>${m.name}</b> — ${m.squad.join(", ")||"—"}</p>`).join("");
+}
+function bid(){
+ let eligible=managers.filter(m=>m.budget>=bidv+5);
+ if(!eligible.length){alert("No manager can afford the next bid.");return}
+ let names=eligible.map(m=>m.name);
+ let n=prompt("Who is bidding?\\n"+names.join(", "));
+ if(!n)return;
+ let m=managers.find(x=>x.name.toLowerCase()==n.trim().toLowerCase());
+ if(!m||m.budget<bidv+5){alert("Invalid bidder or insufficient budget.");return}
+ holder=m.name;bidv+=5;render();
+}
+function sell(){
+ if(!holder){alert("No bid yet.");return}
+ let m=managers.find(x=>x.name===holder); m.budget-=bidv;m.squad.push(current().name);
+ sold=true;render();alert(`${current().name} SOLD to ${holder} for €${bidv}M`);
+}
+function next(){
+ if(!sold && holder){alert("Sell the player first.");return}
+ p++; holder=null;sold=false;
+ if(p>=150){alert("Auction complete!");return}
+ render();
+}
+</script>
+</body></html>
